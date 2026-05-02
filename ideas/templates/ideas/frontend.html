@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>IdeaBox</title>
+   <style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 30px;
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: white;
+    padding: 30px;
+    border-radius: 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+h1 {
+    color: #1f2937;
+}
+
+input, textarea {
+    width: 100%;
+    max-width: 400px;
+    padding: 10px;
+    margin: 6px 0;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+
+button {
+    padding: 8px 14px;
+    border: none;
+    background: #2563eb;
+    color: white;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+li {
+    margin: 12px 0;
+    padding: 12px;
+    background: #eef2ff;
+    border-radius: 10px;
+}
+
+hr {
+    margin: 25px 0;
+}
+</style> 
+</head>
+<body>
+   <div class="container"> 
+
+<h1>IdeaBox</h1>
+
+<!-- 🔐 LOGIN -->
+<h2>Logowanie</h2>
+<input id="username" placeholder="Login"><br><br>
+<input id="password" type="password" placeholder="Hasło"><br><br>
+<button onclick="login()">Zaloguj</button>
+<p id="loginStatus"></p>
+
+<hr>
+
+<!-- ➕ DODAWANIE -->
+<h2>Dodaj pomysł</h2>
+<input id="title" placeholder="Tytuł"><br><br>
+<textarea id="description" placeholder="Opis"></textarea><br><br>
+<button onclick="addIdea()">Dodaj</button>
+
+<hr>
+
+<!-- 📋 LISTA -->
+<h2>Lista pomysłów</h2>
+<ul id="ideas"></ul>
+
+<script>
+const API_URL = "http://127.0.0.1:8000/api/ideas/";
+let token = localStorage.getItem("token");
+
+// 🔐 LOGIN
+async function login() {
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    const res = await fetch("http://127.0.0.1:8000/api/token/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            username: username,
+            password: password
+        })
+    });
+
+    const data = await res.json();
+
+    if (data.token) {
+        token = data.token;
+        localStorage.setItem("token", token);
+        document.getElementById("loginStatus").innerText = "Zalogowano ✔️";
+    } else {
+        document.getElementById("loginStatus").innerText = "Błędne dane ❌";
+    }
+}
+
+// 📥 POBIERZ IDEAS
+async function loadIdeas() {
+    const res = await fetch(API_URL);
+    const data = await res.json();
+
+    const list = document.getElementById("ideas");
+    list.innerHTML = "";
+
+    data.forEach(idea => {
+        const li = document.createElement("li");
+
+        li.innerHTML = `
+            <b>${idea.title}</b> - ${idea.description}
+            (głosy: ${idea.votes_count})
+            <button onclick="vote(${idea.id})">👍</button>
+            <button onclick="unvote(${idea.id})">👎</button>
+        `;
+
+        list.appendChild(li);
+    });
+}
+
+// ➕ DODAJ
+async function addIdea() {
+    const title = document.getElementById("title").value;
+    const description = document.getElementById("description").value;
+
+    await fetch(API_URL, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Token " + token
+        },
+        body: JSON.stringify({
+            title: title,
+            description: description,
+            status: "review"
+        })
+    });
+
+    loadIdeas();
+}
+
+// 👍 VOTE
+async function vote(id) {
+    await fetch(API_URL + id + "/vote/", {
+        method: "POST",
+        headers: {
+            "Authorization": "Token " + token
+        }
+    });
+
+    loadIdeas();
+}
+
+// 👎 UNVOTE
+async function unvote(id) {
+    await fetch(API_URL + id + "/unvote/", {
+        method: "POST",
+        headers: {
+            "Authorization": "Token " + token
+        }
+    });
+
+    loadIdeas();
+}
+
+// START
+loadIdeas();
+</script>
+
+</div>
+</body>
+</html>
